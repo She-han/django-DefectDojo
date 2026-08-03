@@ -21,6 +21,7 @@ from dojo.endpoint.ui.filters import EndpointFilter, EndpointFilterWithoutObject
 from dojo.filters import (
     EndpointReportFilter,
 )
+from dojo.finding.helper import ACCEPTED_FINDINGS_QUERY
 from dojo.finding.queries import get_authorized_findings
 from dojo.finding.ui.filters import (
     ReportFindingFilter,
@@ -636,6 +637,11 @@ def generate_report(request, obj, *, host_view=False):
                            "endpoint": endpoint,
                            "endpoints": endpoints,
                            "findings": findings.qs.distinct().order_by("numerical_severity"),
+                           # Accepted findings are reported from the filtered queryset so the
+                           # section honours the report filters like every other section does.
+                           "risk_accepted_findings": findings.qs.filter(
+                               ACCEPTED_FINDINGS_QUERY, risk_acceptance__isnull=False,
+                           ).distinct().order_by("numerical_severity"),
                            "include_finding_notes": include_finding_notes,
                            "include_finding_images": include_finding_images,
                            "include_executive_summary": include_executive_summary,

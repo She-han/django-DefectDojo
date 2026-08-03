@@ -183,38 +183,77 @@
                     </p>
                 {% endif %}
                 {% endif %}
-                {% if engagement.risk_acceptance.count > 0 %}
+                {% if risk_accepted_findings %}
                     <h3 id="risk_acceptance">Risk Accepted Findings</h3>
-                    <table style="width: 100%;max-width: 100%;margin-bottom: 20px;margin-top:0;border: 1px solid #DDDDDD;">
-                        <tr>
-                            <th style="text-align: center;padding: 4px;vertical-align: top;border: 1px solid #DDDDDD;">
-                                Name
-                            </th>
-                            <th style="text-align: center;padding: 4px;vertical-align: top;border: 1px solid #DDDDDD;">
-                                Date
-                            </th>
-                            <th style="text-align: center;padding: 4px;vertical-align: top;border: 1px solid #DDDDDD;">
-                                Severity
-                            </th>
-                            <th style="text-align: center;padding: 4px;vertical-align: top;border: 1px solid #DDDDDD;">
-                                EPSS Score / Percentile
-                            </th>
-                        </tr>
-                        {% for risk in engagement.risk_acceptance.all %}
-                            {% for finding in risk.accepted_findings.all %}
+                    {% for finding in risk_accepted_findings %}
+                        {% for risk in finding.risk_acceptance_set.all %}
+                            <table style="width: 100%;max-width: 100%;margin-bottom: 20px;margin-top:0;border: 1px solid #DDDDDD;page-break-inside: avoid;">
                                 <tr>
-                                    <td style="padding: 4px;vertical-align: top;border: 1px solid #DDDDDD;">{{ finding.title }}</td>
+                                    <th colspan="2" style="text-align: left;padding: 4px;vertical-align: top;border: 1px solid #DDDDDD;">
+                                        {{ finding.title }}
+                                    </th>
+                                </tr>
+                                <tr>
+                                    <td style="width: 25%;padding: 4px;vertical-align: top;border: 1px solid #DDDDDD;font-weight: bold;">Severity</td>
+                                    <td style="padding: 4px;vertical-align: top;border: 1px solid #DDDDDD;">{{ finding.severity|default:"Unknown" }}</td>
+                                </tr>
+                                <tr>
+                                    <td style="width: 25%;padding: 4px;vertical-align: top;border: 1px solid #DDDDDD;font-weight: bold;">Date Discovered</td>
                                     <td style="padding: 4px;vertical-align: top;border: 1px solid #DDDDDD;">{{ finding.date }}</td>
-                                    <td style="padding: 4px;vertical-align: top;border: 1px solid #DDDDDD;">{{ finding.severity }}</td>
+                                </tr>
+                                <tr>
+                                    <td style="width: 25%;padding: 4px;vertical-align: top;border: 1px solid #DDDDDD;font-weight: bold;">EPSS Score / Percentile</td>
                                     <td style="padding: 4px;vertical-align: top;border: 1px solid #DDDDDD;">
                                         {{ finding.epss_score|format_epss }}
                                         /
                                         {{ finding.epss_percentile|format_epss }}
                                     </td>
                                 </tr>
-                            {% endfor %}
+                                <tr>
+                                    <td style="width: 25%;padding: 4px;vertical-align: top;border: 1px solid #DDDDDD;font-weight: bold;">Risk Accepted</td>
+                                    <td style="padding: 4px;vertical-align: top;border: 1px solid #DDDDDD;">Yes</td>
+                                </tr>
+                                <tr>
+                                    <td style="width: 25%;padding: 4px;vertical-align: top;border: 1px solid #DDDDDD;font-weight: bold;">Risk Acceptance Status</td>
+                                    <td style="padding: 4px;vertical-align: top;border: 1px solid #DDDDDD;">{% if risk.is_expired %}Expired{% else %}Active{% endif %}</td>
+                                </tr>
+                                <tr>
+                                    <td style="width: 25%;padding: 4px;vertical-align: top;border: 1px solid #DDDDDD;font-weight: bold;">Risk Acceptance</td>
+                                    <td style="padding: 4px;vertical-align: top;border: 1px solid #DDDDDD;">{{ risk.name }}</td>
+                                </tr>
+                                <tr>
+                                    <td style="width: 25%;padding: 4px;vertical-align: top;border: 1px solid #DDDDDD;font-weight: bold;">Decision</td>
+                                    <td style="padding: 4px;vertical-align: top;border: 1px solid #DDDDDD;">{{ risk.get_decision_display|default:"Not recorded" }}</td>
+                                </tr>
+                                <tr>
+                                    <td style="width: 25%;padding: 4px;vertical-align: top;border: 1px solid #DDDDDD;font-weight: bold;">Accepted By</td>
+                                    <td style="padding: 4px;vertical-align: top;border: 1px solid #DDDDDD;">{% firstof risk.accepted_by risk.owner.get_full_name "Not recorded" %}</td>
+                                </tr>
+                                <tr>
+                                    <td style="width: 25%;padding: 4px;vertical-align: top;border: 1px solid #DDDDDD;font-weight: bold;">Accepted Date</td>
+                                    <td style="padding: 4px;vertical-align: top;border: 1px solid #DDDDDD;">{{ risk.created|date:"Y-m-d"|default:"Not recorded" }}</td>
+                                </tr>
+                                <tr>
+                                    <td style="width: 25%;padding: 4px;vertical-align: top;border: 1px solid #DDDDDD;font-weight: bold;">Expiration Date</td>
+                                    <td style="padding: 4px;vertical-align: top;border: 1px solid #DDDDDD;">{% if risk.expiration_date %}{{ risk.expiration_date|date:"Y-m-d" }}{% else %}Never{% endif %}</td>
+                                </tr>
+                                <tr>
+                                    <td style="width: 25%;padding: 4px;vertical-align: top;border: 1px solid #DDDDDD;font-weight: bold;">Risk Acceptance Reason</td>
+                                    <td style="padding: 4px;vertical-align: top;border: 1px solid #DDDDDD;">{% if risk.decision_details %}{{ risk.decision_details|linebreaksbr }}{% else %}Not provided{% endif %}</td>
+                                </tr>
+                                <tr>
+                                    <td style="width: 25%;padding: 4px;vertical-align: top;border: 1px solid #DDDDDD;font-weight: bold;">Risk Acceptance Notes</td>
+                                    <td style="padding: 4px;vertical-align: top;border: 1px solid #DDDDDD;">
+                                        {% for note in risk.notes.all|get_public_notes %}
+                                            {{ note.author }} - {{ note.date|date:"Y-m-d" }} - {{ note }}<br>
+                                        {% empty %}
+                                            No notes recorded.
+                                        {% endfor %}
+                                    </td>
+                                </tr>
+                            </table>
                         {% endfor %}
-                    </table>
+                    {% endfor %}
                 {% endif %}
             </div>
         </div>
