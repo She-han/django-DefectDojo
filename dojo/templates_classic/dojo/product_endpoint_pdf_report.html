@@ -483,77 +483,70 @@
         window.onload = function () {
             var toc = "";
             var level = 3;
+            var severities = ["Info", "Low", "Medium", "High", "Critical"];
+            var contents = document.getElementById("contents");
 
-            document.getElementById("contents").innerHTML =
-                document.getElementById("contents").innerHTML.replace(
-                    /<h([\d])([^<]*)>([^<]+)<\/h([\d])>|<h([\d])([^>]*)>([^<]+)<sup>([^<]*)<\/sup>([^<]*)<\/h([\d])>/gi,
-                    function (str, openLevel, id, titleText, closeLevel, openLevel_t, id_t, titleText_t, tags, junk, closeLevel_t) {
-                        if (openLevel != closeLevel || openLevel > 5) {
-                            return str;
-                        }
-
-                        if(tags)
-                        {
-                            openLevel = openLevel_t;
-                            id = id_t;
-                            titleText = titleText_t;
-                            closeLevel = closeLevel_t;
-                        }
-
-                        if (openLevel > level) {
-                            toc += (new Array(openLevel - level + 1)).join("<ul>");
-                        } else if (openLevel < level) {
-                            toc += (new Array(level - openLevel + 1)).join("</ul>");
-                        }
-
-                        level = parseInt(openLevel);
-
-                        var anchor = titleText.trim().replace(/\s/g, "_");
-
-                        if(tags)
-                        {
-                            if (['Info', 'Low', 'Medium', 'High', 'Critical'].indexOf(titleText) >= 0) {
-                                toc += "<li><a style=\"font-size:" + (160 - (level * 7)) + "%; color:black;\" href=\"#" + anchor + "\">" +
-                                "<span class=\"label severity severity-" + titleText + "\">" + titleText + "</span></a></li>";
-                            }
-                            else {
-                                toc += "<li><a style=\"font-size:" + (160 - (level * 7)) + "%; color:black;\" href=\"#" + anchor + "\">" +
-                                titleText + "<sup>" + tags + "</sup></a></li>";
-                            }
-
-                            return "<a style=\"color:black;\" name=\"" + anchor + "\"><h" + openLevel + "" + id + ">"
-                                + titleText + "<sup>" + tags + "</sup></h" + closeLevel + "></a>";
-                        }
-                        else
-                        {
-                            if (['Info', 'Low', 'Medium', 'High', 'Critical'].indexOf(titleText) >= 0) {
-                                toc += "<br><li><a style=\"font-size:" + (160 - (level * 7)) + "%; color:black;\" href=\"#" + anchor + "\">" +
-                                "<span class=\"label severity severity-" + titleText + "\">" + titleText + "</span></a></li><br>";
-                            }
-                            else {
-                                toc += "<li><a style=\"font-size:" + (160 - (level * 7)) + "%; color:black;\" href=\"#" + anchor + "\">" +
-                                titleText + "</a></li>";
-                            }
-
-                            return "<a style=\"color:black;\" name=\"" + anchor + "\"><h" + openLevel + "" + id + ">"
-                                + titleText + "</h" + closeLevel + "></a>";
-                        }
-
-                        return "<a style=\"color:black;\" name=\"" + anchor + "\"><h" + openLevel + "" + id + ">"
-                            + titleText + "<sup>" + tags + "</sup></h" + closeLevel + "></a>";
+            if (contents != null) {
+                contents.querySelectorAll("h1, h2, h3, h4, h5").forEach(function (heading) {
+                    // Headings inside markdown-rendered finding fields are content, not
+                    // report structure, so they must not enter the table of contents.
+                    if (heading.closest(".report-field") != null) {
+                        return;
                     }
-                );
+
+                    var openLevel = parseInt(heading.tagName.substring(1), 10);
+                    var sup = heading.querySelector("sup");
+                    var tags = sup != null ? sup.textContent.trim() : "";
+                    var titleText = heading.textContent;
+
+                    if (sup != null) {
+                        titleText = titleText.replace(sup.textContent, "");
+                    }
+                    titleText = titleText.trim();
+
+                    if (openLevel > level) {
+                        toc += (new Array(openLevel - level + 1)).join("<ul>");
+                    } else if (openLevel < level) {
+                        toc += (new Array(level - openLevel + 1)).join("</ul>");
+                    }
+
+                    level = openLevel;
+
+                    var anchor = titleText.replace(/\s/g, "_");
+                    var style = "font-size:" + (160 - (level * 7)) + "%; color:black;";
+                    var link = "<a style=\"" + style + "\" href=\"#" + anchor + "\">";
+
+                    if (severities.indexOf(titleText) >= 0) {
+                        var label = "<span class=\"label severity severity-" + titleText + "\">" + titleText + "</span>";
+                        toc += tags
+                            ? "<li>" + link + label + "</a></li>"
+                            : "<br><li>" + link + label + "</a></li><br>";
+                    } else if (tags) {
+                        toc += "<li>" + link + titleText + "<sup>" + tags + "</sup></a></li>";
+                    } else {
+                        toc += "<li>" + link + titleText + "</a></li>";
+                    }
+
+                    // Named anchor so the table-of-contents links resolve. Inserted as a
+                    // sibling rather than rewriting innerHTML, which would re-parse the
+                    // subtree and discard already-painted chart canvases.
+                    var target = document.createElement("a");
+                    target.name = anchor;
+                    heading.parentNode.insertBefore(target, heading);
+                });
+            }
 
             if (level) {
                 toc += (new Array(level + 1)).join("</ul>");
             }
 
-            document.getElementById("toc").innerHTML += toc;
+            var tocTarget = document.getElementById("toc");
+            if (tocTarget != null) {
+                tocTarget.innerHTML += toc;
+            }
 
-            // Render the summary charts AFTER the table-of-contents builder has
-            // rewritten #contents.innerHTML. Rendering earlier (on
-            // DOMContentLoaded) means this reassignment re-parses the subtree and
-            // discards the already-painted chart canvases, leaving blank charts.
+            // Render the summary charts after the table-of-contents builder, which
+            // only inserts anchor siblings and so leaves painted canvases intact.
             renderReportCharts();
         };
         {% else %}

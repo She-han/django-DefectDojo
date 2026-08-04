@@ -526,3 +526,86 @@ class TestEngagementReportRiskAcceptance(DojoTestCase):
         for source in sources:
             for label in ("Risk Acceptance Reason", "Risk Acceptance Notes", "Accepted By", "Expiration Date"):
                 self.assertIn(label, source)
+
+
+class TestReportTableOfContents(DojoTestCase):
+
+    """
+    Tests the report Table of Contents builder.
+
+    Finding fields are markdown-rendered, so an advisory body containing
+    "## Summary" produces a real <h2> inside the report. The old builder ran a
+    regex over #contents.innerHTML and indexed every heading it found, which put
+    advisory sections into the Table of Contents and corrupted its nesting. The
+    builder now walks the DOM and skips anything inside .report-field.
+
+    The builder itself is JavaScript, so these assert on template source. The
+    rendered result has to be checked in a browser.
+    """
+
+    REPORT_NAMES = (
+        "engagement", "test", "product", "product_type",
+        "endpoint", "product_endpoint", "finding",
+    )
+    TREES = ("templates", "templates_classic")
+
+    def setUp(self):
+        super().setUp()
+        self.repo_root = Path(__file__).resolve().parent.parent
+
+    def _report_templates(self):
+        for tree in self.TREES:
+            for name in self.REPORT_NAMES:
+                path = self.repo_root / "dojo" / tree / "dojo" / f"{name}_pdf_report.html"
+                yield path, path.read_text(encoding="utf-8")
+
+    def _base_templates(self):
+        for tree in self.TREES:
+            path = self.repo_root / "dojo" / tree / "report_base.html"
+            yield path, path.read_text(encoding="utf-8")
+
+    def test_every_report_skips_markdown_headings(self):
+        """The skip rule must be present in all report templates, in both trees."""
+        checked = 0
+        for path, source in self._report_templates():
+            self.assertIn('closest(".report-field")', source, f"missing skip rule in {path}")
+            checked += 1
+        self.assertEqual(checked, len(self.REPORT_NAMES) * len(self.TREES))
+
+    def test_regex_builder_is_gone(self):
+        """No report may still rebuild the ToC by rewriting innerHTML."""
+        for path, source in self._report_templates():
+            self.assertNotIn("innerHTML.replace(", source, f"regex builder still in {path}")
+
+    def test_builder_walks_the_dom(self):
+        """The replacement indexes headings via the DOM, not a string match."""
+        for path, source in self._report_templates():
+            self.assertIn('querySelectorAll("h1, h2, h3, h4, h5")', source, f"missing DOM walk in {path}")
+
+    def test_no_debug_logging_left_in_reports(self):
+        """test_pdf_report.html shipped a stray console.log; it must not come back."""
+        for path, source in self._report_templates():
+            self.assertNotIn("console.log(", source, f"debug logging in {path}")
+
+    def test_severity_labels_still_rendered_in_toc(self):
+        """Severity headings keep their coloured label instead of plain text."""
+        for path, source in self._report_templates():
+            self.assertIn('"<span class=\\"label severity severity-"', source, f"missing severity label in {path}")
+
+    def test_report_base_downscales_markdown_headings(self):
+        """Advisory headings must not render larger than the finding title."""
+        for path, source in self._base_templates():
+            self.assertIn(".report-field h1", source, f"missing heading CSS in {path}")
+            self.assertIn(".report-field h6", source, f"missing heading CSS in {path}")
+
+    def test_every_markdown_field_is_wrapped_for_skipping(self):
+        """
+        The skip rule keys off .report-field, so every markdown_render call has
+        to sit inside one or its headings leak back into the ToC.
+        """
+        for path, source in self._report_templates():
+            self.assertGreaterEqual(
+                source.count("report-field"),
+                source.count("markdown_render"),
+                f"unwrapped markdown_render in {path}",
+            )

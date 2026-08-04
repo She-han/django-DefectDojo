@@ -143,6 +143,19 @@
             word-break: normal !important;
         }
 
+        /* Imported finding text is markdown, so an advisory's "## Summary" becomes a
+           real <h2>. Keep those below the finding title they sit under. */
+        .report-field h1,
+        .report-field h2,
+        .report-field h3,
+        .report-field h4,
+        .report-field h5,
+        .report-field h6 {
+            font-size: 1em !important;
+            font-weight: bold !important;
+            margin: 10px 0 4px 0 !important;
+        }
+
         .report-field pre {
             white-space: pre-wrap !important;
             padding: 0 !important;
